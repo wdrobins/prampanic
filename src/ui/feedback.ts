@@ -41,6 +41,22 @@ export const shouldReduceMotion = ({
 }: MotionSetting): boolean =>
   preference === 'reduce' || (preference === 'system' && platformPrefersReducedMotion);
 
+export type Vibrate = (pattern: number | number[]) => boolean;
+
+/** Haptics are optional feedback only and must never interrupt the game. */
+export const safeHaptic = (
+  pattern: number | number[] | undefined,
+  reducedMotion: boolean,
+  vibrate: Vibrate | undefined = globalThis.navigator?.vibrate?.bind(globalThis.navigator)
+): boolean => {
+  if (reducedMotion || pattern === undefined || !vibrate) return false;
+  try {
+    return vibrate(pattern);
+  } catch {
+    return false;
+  }
+};
+
 export const feedbackPlan = ({
   kind,
   reducedMotion,

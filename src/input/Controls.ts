@@ -7,48 +7,48 @@ export type ControlState = {
   peek: boolean;
 };
 
-export type TouchScheme = 'drag-shush' | 'left-right';
-
 export type ControlsOptions = {
-  /** Horizontal boundary between the left and right thumb zones. */
+  /** Static horizontal boundary for non-DOM targets and unit tests. */
   splitX?: number;
-  /** `drag-shush` matches the phone design; `left-right` is an accessible alternative. */
-  touchScheme?: TouchScheme;
-  /** Optional pram target whose pointer presses invoke the peek command. */
-  peekTarget?: EventTarget;
+  /** A pram tap is isolated from the route gesture zones. */
+  isPeekTarget?: (clientX: number, clientY: number) => boolean;
 };
 
-type PointerLikeEvent = Event & { pointerId: number; clientX: number };
+type PointerLikeEvent = Event & { pointerId: number; clientX: number; clientY: number };
 type KeyLikeEvent = Event & { key: string };
 type LeftPointer = { startX: number; direction: SteerDirection };
+type PointerCaptureTarget = EventTarget & {
+  setPointerCapture?: (pointerId: number) => void;
+  releasePointerCapture?: (pointerId: number) => void;
+  getBoundingClientRect?: () => DOMRect;
+};
 
 const INITIAL_STATE: ControlState = { steer: 0, smooth: false, shush: false, peek: false };
 
 /**
- * Scene-agnostic keyboard and touch commands for the shared movement verbs.
- * A Phaser scene can pass `scene.input.manager.canvas` (or any EventTarget) and
- * read `state` during update without this class depending on Phaser itself.
+ * Scene-agnostic keyboard and pointer commands for the shared movement verbs.
+ * The gameplay surface is the sole raw-pointer target; DOM controls never
+ * translate pointer input into synthetic keyboard events.
  */
 export class Controls {
   public state: ControlState = { ...INITIAL_STATE };
 
   private readonly splitX: number;
-  private readonly touchScheme: TouchScheme;
-  private readonly peekTarget?: EventTarget;
+  private readonly isPeekTarget?: (clientX: number, clientY: number) => boolean;
   private subscribed = false;
-  private pointerInputActive = false;
+  private hasLiftedLeftDrag = false;
+  private shushRequested = false;
+  private peekRequested = false;
   private readonly keys = new Set<string>();
   private readonly leftPointers = new Map<number, LeftPointer>();
   private readonly rightPointers = new Set<number>();
-  private readonly peekPointers = new Set<number>();
 
   public constructor(
     private readonly target: EventTarget,
     options: ControlsOptions = {}
   ) {
     this.splitX = options.splitX ?? 195;
-    this.touchScheme = options.touchScheme ?? 'drag-shush';
-    this.peekTarget = options.peekTarget;
+    this.isPeekTarget = options.isPeekTarget;
   }
 
   public subscribe(): this {
@@ -60,9 +60,7 @@ export class Controls {
     this.target.addEventListener('pointermove', this.onPointerMove);
     this.target.addEventListener('pointerup', this.onPointerEnd);
     this.target.addEventListener('pointercancel', this.onPointerEnd);
-    this.peekTarget?.addEventListener('pointerdown', this.onPeekDown);
-    this.peekTarget?.addEventListener('pointerup', this.onPeekEnd);
-    this.peekTarget?.addEventListener('pointercancel', this.onPeekEnd);
+    this.target.addEventListener('lostpointercapture', this.onPointerEnd);
     return this;
   }
 
@@ -74,22 +72,41 @@ export class Controls {
       this.target.removeEventListener('pointermove', this.onPointerMove);
       this.target.removeEventListener('pointerup', this.onPointerEnd);
       this.target.removeEventListener('pointercancel', this.onPointerEnd);
-      this.peekTarget?.removeEventListener('pointerdown', this.onPeekDown);
-      this.peekTarget?.removeEventListener('pointerup', this.onPeekEnd);
-      this.peekTarget?.removeEventListener('pointercancel', this.onPeekEnd);
+      this.target.removeEventListener('lostpointercapture', this.onPointerEnd);
     }
     this.subscribed = false;
-    this.pointerInputActive = false;
+    this.hasLiftedLeftDrag = false;
+    this.shushRequested = false;
+    this.peekRequested = false;
     this.keys.clear();
     this.leftPointers.clear();
     this.rightPointers.clear();
-    this.peekPointers.clear();
     this.updateState();
+  }
+
+  /** Consume the one-tap right-zone action without turning it into a hold. */
+  public consumeShush(): boolean {
+    const requested = this.shushRequested;
+    this.shushRequested = false;
+    this.updateState();
+    return requested;
+  }
+
+  /** Consume an isolated tap on the pram. */
+  public consumePeek(): boolean {
+    const requested = this.peekRequested;
+    this.peekRequested = false;
+    this.updateState();
+    return requested;
   }
 
   private readonly onKeyDown = (event: Event): void => {
     const key = normaliseKey((event as KeyLikeEvent).key);
-    if (key) this.keys.add(key);
+    if (key) {
+      this.keys.add(key);
+      if (key === 'space') this.shushRequested = true;
+      if (key === 'w') this.peekRequested = true;
+    }
     this.updateState();
   };
 
@@ -100,22 +117,28 @@ export class Controls {
   };
 
   private readonly onPointerDown = (event: Event): void => {
+    event.preventDefault();
     const pointer = event as PointerLikeEvent;
-    this.pointerInputActive = true;
-    if (this.touchScheme === 'left-right') {
-      if (pointer.clientX < this.splitX)
-        this.leftPointers.set(pointer.pointerId, { startX: pointer.clientX, direction: -1 });
-      else this.rightPointers.add(pointer.pointerId);
-    } else if (pointer.clientX < this.splitX) {
+    const target = this.target as PointerCaptureTarget;
+    try {
+      target.setPointerCapture?.(pointer.pointerId);
+    } catch {
+      // Synthetic events have no active browser pointer to capture.
+    }
+    if (this.isPeekTarget?.(pointer.clientX, pointer.clientY)) {
+      this.peekRequested = true;
+    } else if (pointer.clientX < this.pointerSplitX()) {
       this.leftPointers.set(pointer.pointerId, { startX: pointer.clientX, direction: 0 });
+      this.hasLiftedLeftDrag = false;
     } else {
       this.rightPointers.add(pointer.pointerId);
+      this.shushRequested = true;
     }
     this.updateState();
   };
 
   private readonly onPointerMove = (event: Event): void => {
-    if (this.touchScheme !== 'drag-shush') return;
+    event.preventDefault();
     const pointer = event as PointerLikeEvent;
     const trackedPointer = this.leftPointers.get(pointer.pointerId);
     if (!trackedPointer) return;
@@ -125,20 +148,16 @@ export class Controls {
   };
 
   private readonly onPointerEnd = (event: Event): void => {
+    event.preventDefault();
     const pointerId = (event as PointerLikeEvent).pointerId;
-    this.leftPointers.delete(pointerId);
+    const leftPointerEnded = this.leftPointers.delete(pointerId);
+    if (leftPointerEnded) this.hasLiftedLeftDrag = true;
     this.rightPointers.delete(pointerId);
-    this.pointerInputActive = this.leftPointers.size > 0 || this.rightPointers.size > 0;
-    this.updateState();
-  };
-
-  private readonly onPeekDown = (event: Event): void => {
-    this.peekPointers.add((event as PointerLikeEvent).pointerId);
-    this.updateState();
-  };
-
-  private readonly onPeekEnd = (event: Event): void => {
-    this.peekPointers.delete((event as PointerLikeEvent).pointerId);
+    try {
+      (this.target as PointerCaptureTarget).releasePointerCapture?.(pointerId);
+    } catch {
+      // Synthetic events have no active browser pointer to release.
+    }
     this.updateState();
   };
 
@@ -147,22 +166,20 @@ export class Controls {
     const touchSteer = this.touchSteer();
     this.state = {
       steer: keyboardSteer || touchSteer,
-      smooth:
-        this.keys.has('s') ||
-        (this.touchScheme === 'drag-shush' &&
-          this.pointerInputActive &&
-          this.leftPointers.size === 0),
-      shush:
-        this.keys.has('space') ||
-        (this.touchScheme === 'drag-shush' && this.rightPointers.size > 0),
-      peek: this.keys.has('w') || this.peekPointers.size > 0
+      smooth: this.keys.has('s') || (this.hasLiftedLeftDrag && this.leftPointers.size === 0),
+      shush: this.keys.has('space') || this.shushRequested,
+      peek: this.keys.has('w') || this.peekRequested
     };
   }
 
   private touchSteer(): SteerDirection {
     const directions = [...this.leftPointers.values()].map((pointer) => pointer.direction);
-    if (this.touchScheme === 'left-right' && this.rightPointers.size > 0) return 1;
     return directions.find((direction) => direction !== 0) ?? 0;
+  }
+
+  private pointerSplitX(): number {
+    const bounds = (this.target as PointerCaptureTarget).getBoundingClientRect?.();
+    return bounds && bounds.width > 0 ? bounds.left + bounds.width * 0.6 : this.splitX;
   }
 }
 

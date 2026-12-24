@@ -15,6 +15,10 @@ export interface LevelHazard {
   from?: number;
   to?: number;
   triggerDistance?: number;
+  /** Optional hazards can be eased locally; required hazards always remain. */
+  optional?: boolean;
+  /** Base readability metadata; adaptive easing may only make it clearer. */
+  telegraph?: { leadPx: number; contrast: number };
 }
 
 export interface LevelPickup {
@@ -33,6 +37,8 @@ export interface LevelData {
   feedClockSeconds: number;
   feedClockRevealAt: number;
   lengthPx: number;
+  /** Bump this only when route data changes so local difficulty resets predictably. */
+  adaptiveRevision: number;
   modifiers: { sleepDrainMultiplier: number };
   segments: LevelSegment[];
   hazards: LevelHazard[];

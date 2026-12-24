@@ -1,4 +1,4 @@
-import { playStandInSound } from '../audio/standInSounds';
+import { audioDirector, feedbackPlanForAudioEvent, type AudioEvent } from '../audio/AudioDirector';
 import { drawFirstWalkHazard, drawFirstWalkPath, drawShadePatch, FIRST_WALK_ART_STYLE } from '../art/firstWalkArt';
 import { PALETTE } from '../art/palette';
 import { TUNING } from '../config/tuning';
@@ -13,15 +13,23 @@ import {
   advanceFirstWalkRun,
   collideFirstWalkRun,
   createFirstWalkRun,
+  isPerfectFirstWalkRun,
   scaleFirstWalkSleepDrain,
   shushFirstWalkRun,
   type FirstWalkRun
 } from '../systems/firstWalkRun';
+import {
+  effectiveTelegraph,
+  filterAdaptiveHazards,
+  loadAdaptiveLevelState,
+  saveAdaptiveLevelState,
+  transitionAdaptiveLevelState,
+  type AdaptiveLevelState
+} from '../systems/adaptive';
 import { routeProgress } from '../systems/routeProgress';
 import { applySleep, wakeState } from '../systems/sleepMeter';
-import { platformPrefersReducedMotion, playFeedback } from '../ui/feedback';
+import { platformPrefersReducedMotion, playFeedback, safeHaptic } from '../ui/feedback';
 import { DEFAULT_UI_STYLE } from '../ui/components';
-import { ResultsOverlay } from '../ui/ResultsOverlay';
 import { RunHud } from '../ui/RunHud';
 
 const level = firstWalkLevel as LevelData;
@@ -38,16 +46,20 @@ export class FirstWalkScene extends Phaser.Scene {
   private lulu?: Lulu;
   private bill?: Bill;
   private hud?: RunHud;
-  private results?: ResultsOverlay;
   private hazards: RenderedHazard[] = [];
   private pickups: RenderedPickup[] = [];
   private domRoot?: HTMLDivElement;
   private hudCopy?: HTMLDivElement;
-  private shushButton?: HTMLButtonElement;
   private paused = false;
-  private previousShush = false;
   private hoodRemaining = 0;
   private peekRemaining = 0;
+  private collisionCueRemaining = 0;
+  private adaptiveState: AdaptiveLevelState = loadAdaptiveLevelState(
+    undefined,
+    level.id,
+    level.adaptiveRevision
+  );
+  private adaptiveOutcomeRecorded = false;
 
   public constructor() {
     super('first-walk');
@@ -56,9 +68,11 @@ export class FirstWalkScene extends Phaser.Scene {
   public create(): void {
     this.run = createFirstWalkRun();
     this.paused = false;
-    this.previousShush = false;
     this.hoodRemaining = 0;
     this.peekRemaining = 0;
+    this.collisionCueRemaining = 0;
+    this.adaptiveOutcomeRecorded = false;
+    this.adaptiveState = loadAdaptiveLevelState(this.localStorage(), level.id, level.adaptiveRevision);
     this.hazards = [];
     this.pickups = [];
     this.cameras.main.setBackgroundColor(PALETTE.grass);
@@ -66,9 +80,8 @@ export class FirstWalkScene extends Phaser.Scene {
     this.createActors();
     this.createHud();
     this.createAccessibleControls();
-    this.controls = new Controls(window, {
-      splitX: this.scale.width / 2,
-      peekTarget: this.game.canvas
+    this.controls = new Controls(this.game.canvas, {
+      isPeekTarget: (clientX, clientY) => this.isPramPointerTarget(clientX, clientY)
     }).subscribe();
     window.addEventListener('keydown', this.onPauseKey);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.dispose, this);
@@ -90,10 +103,13 @@ export class FirstWalkScene extends Phaser.Scene {
       progressPx: speed * deltaSeconds
     });
     this.hoodRemaining = Math.max(0, this.hoodRemaining - deltaSeconds);
-    this.peekRemaining = control.peek ? TUNING.peek.seconds : Math.max(0, this.peekRemaining - deltaSeconds);
+    this.pram.setHoodColour(
+      this.hoodRemaining > 0 ? PALETTE.cream : DEFAULT_PRAM_STYLE.hood
+    );
+    this.peekRemaining = this.controls.consumePeek() ? TUNING.peek.seconds : Math.max(0, this.peekRemaining - deltaSeconds);
+    this.collisionCueRemaining = Math.max(0, this.collisionCueRemaining - deltaSeconds);
     this.applyRouteSleep(control.smooth, deltaSeconds);
-    if (control.shush && !this.previousShush) this.requestShush();
-    this.previousShush = control.shush;
+    if (this.controls.consumeShush()) this.requestShush();
     this.updateWorld();
     this.updatePresentation();
     if (this.run.status !== 'running') this.showResult();
@@ -114,10 +130,10 @@ export class FirstWalkScene extends Phaser.Scene {
         view.setData('from', shade.from).setData('to', shade.to);
       }
     }
-    for (const hazard of level.hazards) {
+    for (const hazard of filterAdaptiveHazards(level.hazards, this.adaptiveState)) {
       const routeY = hazard.y ?? hazard.from ?? 0;
       const x = hazard.x === undefined ? screen.width / 2 : TUNING.firstWalk.pram.minX + (TUNING.firstWalk.pram.maxX - TUNING.firstWalk.pram.minX) * hazard.x;
-      const kind = hazard.type === 'sunPatch' || hazard.type === 'magpie' ? 'sun' : hazard.type;
+      const kind = hazard.type === 'sunPatch' ? 'sun' : hazard.type;
       const view = drawFirstWalkHazard(this, kind, { x, y: -200, width: TUNING.firstWalk.hazard.width, height: TUNING.firstWalk.hazard.height }, FIRST_WALK_ART_STYLE);
       view.setData('routeY', routeY);
       this.hazards.push({ data: hazard, view, collided: false });
@@ -125,8 +141,10 @@ export class FirstWalkScene extends Phaser.Scene {
     for (const pickup of level.pickups) {
       const x = TUNING.firstWalk.pram.minX + (TUNING.firstWalk.pram.maxX - TUNING.firstWalk.pram.minX) * pickup.x;
       const view = this.add.container(x, -200, [
-        this.add.rectangle(0, 0, TUNING.firstWalk.pickup.width, TUNING.firstWalk.pickup.height, PALETTE.hoodYellow).setStrokeStyle(3, PALETTE.ink),
-        this.add.text(0, 0, 'HOOD', { color: '#1B1B1F', fontSize: '10px', fontStyle: 'bold' }).setOrigin(0.5)
+        this.add.arc(-8, 4, 18, 185, 355, false, PALETTE.hoodYellow).setStrokeStyle(3, PALETTE.ink),
+        this.add.rectangle(10, 9, 26, 12, PALETTE.hoodYellow).setStrokeStyle(3, PALETTE.ink),
+        this.add.text(-22, -17, '✦', { color: '#FFC93C', fontSize: '18px', fontStyle: 'bold', stroke: '#1B1B1F', strokeThickness: 2 }),
+        this.add.text(0, 24, 'SUN HOOD', { color: '#1B1B1F', fontSize: '9px', fontStyle: 'bold' }).setOrigin(0.5)
       ]);
       this.pickups.push({ data: pickup, view, collected: false });
     }
@@ -169,13 +187,6 @@ export class FirstWalkScene extends Phaser.Scene {
       onPause: () => this.togglePause(),
       showCanvasControls: false
     });
-    this.results = new ResultsOverlay(this, {
-      layout: TUNING.firstWalk.results,
-      style: DEFAULT_UI_STYLE,
-      copy: { title: 'Walk result', retry: 'Retry', next: 'Title', tipHeading: 'Dad Fact' },
-      onRetry: () => this.scene.restart(),
-      onNext: () => this.scene.start('title')
-    });
   }
 
   private applyRouteSleep(smooth: boolean, deltaSeconds: number): void {
@@ -214,6 +225,7 @@ export class FirstWalkScene extends Phaser.Scene {
     if (!this.pram) return;
     const routeTop = TUNING.firstWalk.screen.routeTop;
     const playerY = this.pram.view.y;
+    const adaptiveTelegraph = effectiveTelegraph(this.adaptiveState);
     for (const child of this.children.list) {
       const from = child.getData?.('from');
       const to = child.getData?.('to');
@@ -225,7 +237,14 @@ export class FirstWalkScene extends Phaser.Scene {
     for (const hazard of this.hazards) {
       const routeY = hazard.data.y ?? hazard.data.from ?? 0;
       hazard.view.y = playerY - (routeY - this.run.progressPx);
-      hazard.view.setVisible(hazard.view.y > routeTop - TUNING.firstWalk.hazard.height && hazard.view.y < this.scale.height + TUNING.firstWalk.hazard.height);
+      const telegraph = hazard.data.telegraph;
+      const leadPx = Math.max(telegraph?.leadPx ?? 0, adaptiveTelegraph.leadPx);
+      const contrast = Math.max(telegraph?.contrast ?? 1, adaptiveTelegraph.contrast);
+      hazard.view.setScale(contrast);
+      hazard.view.setVisible(
+        hazard.view.y > routeTop - TUNING.firstWalk.hazard.height - leadPx &&
+          hazard.view.y < this.scale.height + TUNING.firstWalk.hazard.height
+      );
       const collides = Math.abs(hazard.view.x - this.pram.view.x) < TUNING.firstWalk.hazard.collisionX && Math.abs(hazard.view.y - playerY) < TUNING.firstWalk.hazard.collisionY;
       if (collides && !hazard.collided && hazard.data.type !== 'sunPatch') {
         const drain = hazard.data.type === 'kerb' ? TUNING.meter.bumpByHazard.kerb : TUNING.meter.bumpByHazard.pothole;
@@ -233,7 +252,10 @@ export class FirstWalkScene extends Phaser.Scene {
         this.run = collision.run;
         hazard.collided = collision.applied;
         if (collision.applied) {
-          playStandInSound('bump');
+          this.collisionCueRemaining = TUNING.firstWalk.feedback.collisionCalloutSeconds;
+          hazard.view.setScale(1.13, 0.82);
+          this.tweens.add({ targets: hazard.view, scaleX: 1, scaleY: 1, duration: TUNING.firstWalk.feedback.bumpDurationMs });
+          this.playAudioEvent('bump');
           playFeedback(this, { kind: 'bump', reducedMotion: this.prefersReducedMotion(), durationMs: TUNING.firstWalk.feedback.bumpDurationMs, strength: TUNING.firstWalk.feedback.bumpStrength });
         }
       }
@@ -244,7 +266,11 @@ export class FirstWalkScene extends Phaser.Scene {
       if (!pickup.collected && Math.abs(pickup.view.x - this.pram.view.x) < TUNING.firstWalk.pickup.collisionX && Math.abs(pickup.view.y - playerY) < TUNING.firstWalk.pickup.collisionY) {
         pickup.collected = true;
         this.hoodRemaining = TUNING.hood.shadeSeconds;
-        playStandInSound('hood');
+        if (!this.prefersReducedMotion()) {
+          this.tweens.add({ targets: pickup.view, scaleX: 1.45, scaleY: 1.45, alpha: 0, duration: 300 });
+        }
+        this.playAudioEvent('hood');
+        playFeedback(this, { kind: 'success', reducedMotion: this.prefersReducedMotion(), durationMs: TUNING.firstWalk.feedback.successDurationMs, strength: 0 });
       }
     }
   }
@@ -252,30 +278,46 @@ export class FirstWalkScene extends Phaser.Scene {
   private updatePresentation(): void {
     if (!this.pram || !this.lulu || !this.bill || !this.hud) return;
     const state = wakeState(this.run.sleep);
+    audioDirector.setWakeState(state);
     this.lulu.setPosition(this.pram.view.x, this.pram.view.y + TUNING.firstWalk.lulu.yOffset);
     this.lulu.setWakeState(state);
     this.bill.setPosition(this.pram.view.x, this.pram.view.y + TUNING.firstWalk.bill.yOffset);
+    const moving = !this.controls?.state.smooth;
+    this.bill.view.setRotation(this.controls?.state.steer ? this.controls.state.steer * 0.08 : 0);
+    this.bill.view.setY(this.bill.view.y + (moving ? Math.sin(this.run.elapsedSeconds * 9) * 2 : 0));
     this.pram.setWobble(
       Math.sin(this.run.elapsedSeconds * TUNING.firstWalk.animation.wobbleFrequency) *
         (this.run.collisionGraceRemainingSeconds > 0
           ? TUNING.firstWalk.animation.collisionWobbleRadians
           : TUNING.firstWalk.animation.cruiseWobbleRadians)
     );
+    const feedLabel =
+      this.collisionCueRemaining > 0
+        ? 'BUMP! Smooth it out'
+        : this.hoodRemaining > 0
+          ? 'SUN HOOD ON · SHADE'
+          : `Next feed ${Math.ceil(this.run.feedRemainingSeconds / 60)}:${String(Math.ceil(this.run.feedRemainingSeconds % 60)).padStart(2, '0')}`;
     this.hud.update({
       wakeState: state,
-      feedLabel: `Next feed ${Math.ceil(this.run.feedRemainingSeconds / 60)}:${String(Math.ceil(this.run.feedRemainingSeconds % 60)).padStart(2, '0')}`,
+      feedLabel,
       readyAtMs: TUNING.shush.cooldownSec * 1000,
       nowMs: (TUNING.shush.cooldownSec - this.run.shushCooldownRemainingSeconds) * 1000,
       cooldownMs: TUNING.shush.cooldownSec * 1000,
       routeProgress: routeProgress(this.run.progressPx, level.lengthPx)
     });
-    if (this.hudCopy) this.hudCopy.textContent = `LULU: ${state} · Next feed ${Math.ceil(this.run.feedRemainingSeconds / 60)}:${String(Math.ceil(this.run.feedRemainingSeconds % 60)).padStart(2, '0')}`;
-    if (this.shushButton) {
-      const ready = this.run.shushCooldownRemainingSeconds === 0;
-      this.shushButton.dataset.shushReady = String(ready);
-      this.shushButton.setAttribute('aria-disabled', String(!ready));
-      this.shushButton.disabled = !ready;
-      this.shushButton.textContent = ready ? 'SHHH' : `${Math.ceil(this.run.shushCooldownRemainingSeconds)}s`;
+    if (this.hudCopy) this.hudCopy.textContent = `LULU: ${state} · ${feedLabel}`;
+    if (this.domRoot) {
+      this.domRoot.dataset.controlSteer = String(this.controls?.state.steer ?? 0);
+      this.domRoot.dataset.controlSmooth = String(this.controls?.state.smooth ?? false);
+      this.domRoot.dataset.pramX = String(this.pram.view.x);
+      this.domRoot.dataset.routeProgress = String(routeProgress(this.run.progressPx, level.lengthPx));
+      this.domRoot.dataset.shushReady = String(this.run.shushCooldownRemainingSeconds === 0);
+      this.domRoot.dataset.peekActive = String(this.peekRemaining > 0);
+      this.domRoot.dataset.collisionCount = String(this.run.collisionCount);
+      this.domRoot.dataset.collisionCue = String(this.collisionCueRemaining > 0);
+      this.domRoot.dataset.hoodActive = String(this.hoodRemaining > 0);
+      this.domRoot.dataset.audioMuted = String(audioDirector.isMuted);
+      this.domRoot.dataset.audioUnlocked = String(audioDirector.isUnlocked);
     }
   }
 
@@ -283,8 +325,7 @@ export class FirstWalkScene extends Phaser.Scene {
     const outcome = shushFirstWalkRun(this.run);
     this.run = outcome.run;
     if (outcome.applied) {
-      playStandInSound('shush');
-      navigator.vibrate?.(20);
+      this.playAudioEvent('shush');
       playFeedback(this, { kind: 'shush', reducedMotion: this.prefersReducedMotion(), durationMs: TUNING.firstWalk.feedback.shushDurationMs, strength: 0 });
       this.updatePresentation();
     }
@@ -304,43 +345,29 @@ export class FirstWalkScene extends Phaser.Scene {
   };
 
   private showResult(): void {
-    if (!this.results || !this.run.result) return;
+    if (!this.run.result) return;
+    this.recordAdaptiveOutcome();
     const won = this.run.result.outcome === 'win';
     if (won) {
-      playStandInSound('win');
+      this.playAudioEvent('win');
       playFeedback(this, { kind: 'success', reducedMotion: this.prefersReducedMotion(), durationMs: TUNING.firstWalk.feedback.successDurationMs, strength: 0 });
     } else {
-      playStandInSound('loss');
+      this.playAudioEvent('loss');
+      playFeedback(this, { kind: 'wake-up', reducedMotion: this.prefersReducedMotion(), durationMs: TUNING.firstWalk.feedback.successDurationMs, strength: 0 });
     }
-    this.results.show({
-      headline: won ? 'Home before the feed!' : 'Lulu woke up',
-      cause: won ? level.outro : this.run.result.reason === 'feedExpired' ? 'The feed clock ran out.' : 'The bumps were too much.',
-      reward: won ? `+${level.rewards.coffee} coffee · Suspension unlocked` : undefined,
-      tipText: levelTip?.verified ? levelTip.text : undefined,
-      tipSource: levelTip?.verified ? `Source: ${levelTip.source}` : undefined,
-      tipFooter: levelTip?.verified ? levelTip.footer : undefined
-    });
     this.showAccessibleResult(won);
   }
 
   private createAccessibleControls(): void {
     const root = document.createElement('div');
     root.dataset.testid = 'first-walk-screen';
+    root.setAttribute('aria-label', 'First Walk game status');
     root.className = 'game-dom-overlay first-walk-a11y';
     const hud = document.createElement('div');
     hud.dataset.testid = 'first-walk-hud';
     hud.className = 'first-walk-hud-copy';
     root.append(hud);
     this.hudCopy = hud;
-    root.append(this.createKeyButton('control-steer-left', '◀', 'a', 'left'));
-    root.append(this.createKeyButton('control-steer-right', '▶', 'd', 'right'));
-    const shush = document.createElement('button');
-    shush.type = 'button';
-    shush.dataset.testid = 'shush-button';
-    shush.className = 'game-dom-button shush-accessible';
-    shush.setAttribute('aria-label', 'Shush Lulu');
-    shush.addEventListener('click', () => this.requestShush());
-    root.append(shush);
     const pause = document.createElement('button');
     pause.type = 'button';
     pause.className = 'game-dom-button pause-accessible';
@@ -348,39 +375,31 @@ export class FirstWalkScene extends Phaser.Scene {
     pause.setAttribute('aria-label', 'Pause walk');
     pause.addEventListener('click', () => this.togglePause());
     root.append(pause);
+    const mute = document.createElement('button');
+    mute.type = 'button';
+    mute.dataset.testid = 'audio-mute';
+    mute.className = 'game-dom-button mute-accessible';
+    const updateMuteLabel = (): void => {
+      const muted = audioDirector.isMuted;
+      mute.textContent = muted ? '🔇 Muted' : '🔊 Sound';
+      mute.setAttribute('aria-label', muted ? 'Sound muted. Turn sound on' : 'Sound on. Mute sound');
+      mute.setAttribute('aria-pressed', String(muted));
+    };
+    updateMuteLabel();
+    mute.addEventListener('click', () => {
+      void audioDirector.toggleMutedFromGesture().then(() => {
+        updateMuteLabel();
+        this.updatePresentation();
+      });
+    });
+    root.append(mute);
     if (new URLSearchParams(window.location.search).has('e2e')) {
       root.append(this.createE2eButton('e2e-finish-win', 'Finish win', () => this.finishForE2e('win')));
       root.append(this.createE2eButton('e2e-finish-loss', 'Finish loss', () => this.finishForE2e('loss')));
     }
     this.getDomHost().append(root);
     this.domRoot = root;
-    this.shushButton = shush;
     this.updatePresentation();
-  }
-
-  private createKeyButton(
-    testId: string,
-    label: string,
-    key: 'a' | 'd',
-    side: 'left' | 'right'
-  ): HTMLButtonElement {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.testid = testId;
-    button.className = `game-dom-button touch-control ${side}`;
-    button.textContent = label;
-    button.setAttribute('aria-label', key === 'a' ? 'Steer left' : 'Steer right');
-    const forwardKey = (type: 'keydown' | 'keyup') => (event: PointerEvent): void => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (type === 'keydown') button.setPointerCapture?.(event.pointerId);
-      window.dispatchEvent(new KeyboardEvent(type, { key }));
-    };
-    button.addEventListener('pointerdown', forwardKey('keydown'));
-    button.addEventListener('pointerup', forwardKey('keyup'));
-    button.addEventListener('pointercancel', forwardKey('keyup'));
-    button.addEventListener('lostpointercapture', forwardKey('keyup'));
-    return button;
   }
 
   private createE2eButton(testId: string, label: string, action: () => void): HTMLButtonElement {
@@ -405,6 +424,7 @@ export class FirstWalkScene extends Phaser.Scene {
     card.dataset.testid = 'result-screen';
     card.className = 'result-dom-card';
     const heading = document.createElement('h2');
+    heading.tabIndex = -1;
     heading.textContent = won ? 'Home before the feed!' : 'Lulu woke up';
     card.append(heading);
     if (won && levelTip?.verified) {
@@ -429,22 +449,64 @@ export class FirstWalkScene extends Phaser.Scene {
     actions.append(retry, next);
     card.append(actions);
     this.domRoot?.append(card);
+    heading.focus();
   }
 
   private dispose(): void {
+    audioDirector.stopAll();
     this.controls?.dispose();
     this.controls = undefined;
     window.removeEventListener('keydown', this.onPauseKey);
     this.hud?.destroy();
-    this.results?.destroy();
     this.domRoot?.remove();
     this.domRoot = undefined;
-    this.shushButton = undefined;
+  }
+
+  private isPramPointerTarget(clientX: number, clientY: number): boolean {
+    if (!this.pram) return false;
+    const bounds = this.game.canvas.getBoundingClientRect();
+    if (bounds.width === 0 || bounds.height === 0) return false;
+    const x = ((clientX - bounds.left) / bounds.width) * this.scale.width;
+    const y = ((clientY - bounds.top) / bounds.height) * this.scale.height;
+    return (
+      Math.abs(x - this.pram.view.x) <= TUNING.firstWalk.pram.width / 2 &&
+      Math.abs(y - this.pram.view.y) <= TUNING.firstWalk.pram.height
+    );
   }
 
   private getDomHost(): HTMLElement {
     const host = document.getElementById('game');
     if (!host) throw new Error('Pram Panic game host is missing.');
     return host;
+  }
+
+  private localStorage(): Storage | undefined {
+    try {
+      return window.localStorage;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private recordAdaptiveOutcome(): void {
+    if (this.adaptiveOutcomeRecorded || !this.run.result) return;
+    this.adaptiveOutcomeRecorded = true;
+    this.adaptiveState = transitionAdaptiveLevelState(
+      this.adaptiveState,
+      this.run.result.outcome === 'loss'
+        ? { outcome: 'loss' }
+        : { outcome: 'win', perfect: isPerfectFirstWalkRun(this.run) }
+    );
+    try {
+      saveAdaptiveLevelState(this.localStorage(), level.id, level.adaptiveRevision, this.adaptiveState);
+    } catch {
+      // Local persistence is optional; gameplay remains deterministic in memory.
+    }
+  }
+
+  private playAudioEvent(event: AudioEvent): void {
+    audioDirector.play(event);
+    const feedback = feedbackPlanForAudioEvent(event);
+    safeHaptic(feedback.haptic, this.prefersReducedMotion());
   }
 }

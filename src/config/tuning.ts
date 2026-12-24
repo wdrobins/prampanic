@@ -21,6 +21,13 @@ export const TUNING = {
   settle: { seconds: 10, beatsRequired: 8, windowMs: 220 },
   hood: { shadeSeconds: 10 },
   feedClock: { defaultSeconds: 90 },
+  audio: {
+    maxConcurrentOneShots: 4,
+    fadeMs: 80,
+    placeholderDurationMs: 240,
+    loopVolume: 0.018,
+    oneShotVolume: 0.045
+  },
   firstWalk: {
     screen: { width: 390, height: 844, pathWidth: 310, pramY: 646, routeTop: 112 },
     frame: { maxDeltaMs: 50, routeRenderDistance: 920 },
@@ -55,6 +62,7 @@ export const TUNING = {
     feedback: {
       bumpDurationMs: 80,
       bumpStrength: 0.006,
+      collisionCalloutSeconds: 1,
       shushDurationMs: 120,
       successDurationMs: 180
     },
@@ -72,6 +80,19 @@ export const TUNING = {
     streakFreezeCost: 15,
     shareCoffee: 10
   },
-  adaptive: { failsBeforeEase: 3, easeStep: 0.15, maxEaseSteps: 2, perfectRunsBeforeRaise: 2 },
+  adaptive: {
+    persistenceVersion: 1,
+    storagePrefix: 'pram-panic:adaptive',
+    failsBeforeEase: 3,
+    easeStep: 0.25,
+    maxEaseSteps: 2,
+    perfectRunsBeforeRaise: 2,
+    baseOptionalHazardDensity: 1,
+    minOptionalHazardDensity: 0.5,
+    baseTelegraphLeadPx: 0,
+    telegraphLeadPxPerStep: 140,
+    baseTelegraphContrast: 1,
+    telegraphContrastPerStep: 0.15
+  },
   showExactMeter: false
 } as const;

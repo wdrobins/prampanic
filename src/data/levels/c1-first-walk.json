@@ -8,6 +8,7 @@
   "feedClockSeconds": 110,
   "feedClockRevealAt": 0,
   "lengthPx": 9000,
+  "adaptiveRevision": 2,
   "modifiers": { "sleepDrainMultiplier": 1 },
   "segments": [
     {
@@ -43,7 +44,35 @@
     { "type": "sunPatch", "from": 3000, "to": 3800 },
     { "type": "magpie", "y": 5200, "triggerDistance": 300 },
     { "type": "sprinkler", "y": 6400, "x": 0.7 },
-    { "type": "bin", "y": 7000, "x": 0.3 }
+    { "type": "bin", "y": 7000, "x": 0.3 },
+    {
+      "type": "pothole",
+      "y": 120,
+      "x": 0.72,
+      "optional": true,
+      "telegraph": { "leadPx": 80, "contrast": 1 }
+    },
+    {
+      "type": "bin",
+      "y": 4100,
+      "x": 0.72,
+      "optional": true,
+      "telegraph": { "leadPx": 80, "contrast": 1 }
+    },
+    {
+      "type": "sprinkler",
+      "y": 5900,
+      "x": 0.26,
+      "optional": true,
+      "telegraph": { "leadPx": 80, "contrast": 1 }
+    },
+    {
+      "type": "pothole",
+      "y": 7900,
+      "x": 0.7,
+      "optional": true,
+      "telegraph": { "leadPx": 80, "contrast": 1 }
+    }
   ],
   "pickups": [{ "type": "hood", "y": 2900, "x": 0.5 }],
   "tipId": "tip-sun-safety",

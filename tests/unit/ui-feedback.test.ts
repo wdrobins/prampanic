@@ -3,6 +3,7 @@ import {
   cooldownProgress,
   feedbackPlan,
   platformPrefersReducedMotion,
+  safeHaptic,
   shouldReduceMotion,
   type FeedbackInput
 } from '../../src/ui/feedback';
@@ -47,5 +48,21 @@ describe('run feedback helpers', () => {
     expect(shouldReduceMotion({ preference: 'full', platformPrefersReducedMotion: true })).toBe(
       false
     );
+  });
+
+  it('skips haptics for reduced-motion players and swallows unsupported browser failures', () => {
+    let received: number | number[] | undefined;
+    expect(
+      safeHaptic(20, true, (pattern) => {
+        received = pattern;
+        return true;
+      })
+    ).toBe(false);
+    expect(received).toBeUndefined();
+    expect(
+      safeHaptic([20, 35, 20], false, () => {
+        throw new Error('not supported');
+      })
+    ).toBe(false);
   });
 });

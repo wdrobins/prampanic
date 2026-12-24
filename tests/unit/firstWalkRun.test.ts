@@ -5,6 +5,7 @@ import {
   advanceFirstWalkRun,
   collideFirstWalkRun,
   createFirstWalkRun,
+  isPerfectFirstWalkRun,
   scaleFirstWalkSleepDrain,
   shushFirstWalkRun,
   type FirstWalkRun
@@ -56,6 +57,23 @@ describe('First Walk run state', () => {
     expect(first.run.shushCooldownRemainingSeconds).toBe(6);
     expect(second.applied).toBe(false);
     expect(second.run).toEqual(first.run);
+  });
+
+  it('bounds route progress and only calls a collision-free win perfect', () => {
+    const bounded = advanceFirstWalkRun(createFirstWalkRun(), {
+      elapsedSeconds: 1,
+      progressPx: firstWalkLevel.lengthPx * 2
+    });
+    expect(bounded.progressPx).toBe(firstWalkLevel.lengthPx);
+    expect(isPerfectFirstWalkRun(bounded)).toBe(true);
+    const collided = collideFirstWalkRun(createFirstWalkRun(), 1).run;
+    expect(
+      isPerfectFirstWalkRun({
+        ...collided,
+        status: 'won',
+        result: { outcome: 'win', reason: 'routeComplete' }
+      })
+    ).toBe(false);
   });
 
   it('ignores repeated collisions during the configured grace interval', () => {

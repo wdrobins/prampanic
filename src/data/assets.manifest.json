@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 1,
+  "budgets": {
+    "initialGzipBytes": 1572864,
+    "maxSvgBytes": 81920,
+    "maxAtlasWidth": 1024,
+    "maxAtlasHeight": 1024,
+    "maxAtlasGzipBytes": 524288
+  },
+  "assets": [
+    {
+      "id": "street/footpath",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 390, "height": 844 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawStreetFootpath"
+      }
+    },
+    {
+      "id": "street/verge",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 390, "height": 256 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawStreetVerge"
+      }
+    },
+    {
+      "id": "street/kerb",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 390, "height": 256 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawStreetKerb"
+      }
+    },
+    {
+      "id": "street/eucalypt-canopy",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 120, "height": 96 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawEucalyptCanopy"
+      }
+    },
+    {
+      "id": "street/awning",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 96, "height": 72 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawStreetAwning"
+      }
+    },
+    {
+      "id": "street/letterbox",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 32, "height": 32 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawStreetLetterbox"
+      }
+    },
+    {
+      "id": "bill/push",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 72, "height": 96 },
+      "animationStates": ["push"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillPush"
+      }
+    },
+    {
+      "id": "bill/slow",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 72, "height": 96 },
+      "animationStates": ["slow"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillSlow"
+      }
+    },
+    {
+      "id": "bill/shush",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 72, "height": 96 },
+      "animationStates": ["shush"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillShush"
+      }
+    },
+    {
+      "id": "bill/panic",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 72, "height": 96 },
+      "animationStates": ["panic"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillPanic"
+      }
+    },
+    {
+      "id": "bill/eyes-fresh",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 36, "height": 20 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillEyesFresh"
+      }
+    },
+    {
+      "id": "bill/eyes-tired",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 36, "height": 20 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillEyesTired"
+      }
+    },
+    {
+      "id": "bill/eyes-bloodshot",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 36, "height": 20 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawBillEyesBloodshot"
+      }
+    },
+    {
+      "id": "lulu/sleeping",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 40, "height": 48 },
+      "animationStates": ["Sleeping"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawLuluSleeping"
+      }
+    },
+    {
+      "id": "lulu/stirring",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 40, "height": 48 },
+      "animationStates": ["Stirring"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawLuluStirring"
+      }
+    },
+    {
+      "id": "lulu/grunting",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 40, "height": 48 },
+      "animationStates": ["Grunting"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawLuluGrunting"
+      }
+    },
+    {
+      "id": "lulu/awake",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 40, "height": 48 },
+      "animationStates": ["Awake"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawLuluAwake"
+      }
+    },
+    {
+      "id": "lulu/crying",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 40, "height": 48 },
+      "animationStates": ["Crying"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawLuluCrying"
+      }
+    },
+    {
+      "id": "pram/body",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 88, "height": 44 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawPramBody"
+      }
+    },
+    {
+      "id": "pram/hood",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 56, "height": 44 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawPramHood"
+      }
+    },
+    {
+      "id": "pram/wheel",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 24, "height": 24 },
+      "animationStates": ["roll"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawPramWheel"
+      }
+    },
+    {
+      "id": "hazard/pothole",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 58, "height": 42 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawHazardPothole"
+      }
+    },
+    {
+      "id": "hazard/kerb",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 58, "height": 42 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawHazardKerb"
+      }
+    },
+    {
+      "id": "hazard/bin",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 58, "height": 54 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawHazardBin"
+      }
+    },
+    {
+      "id": "hazard/sprinkler",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 58, "height": 42 },
+      "animationStates": ["arc"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawHazardSprinkler"
+      }
+    },
+    {
+      "id": "hazard/magpie",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 58, "height": 42 },
+      "animationStates": ["swoop"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawHazardMagpie"
+      }
+    },
+    {
+      "id": "zone/sun",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 96, "height": 96 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawZoneSun"
+      }
+    },
+    {
+      "id": "zone/shade",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 120, "height": 96 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawZoneShade"
+      }
+    },
+    {
+      "id": "pickup/hood",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 54, "height": 30 },
+      "animationStates": ["sparkle"],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawPickupHood"
+      }
+    },
+    {
+      "id": "fx/z",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 24, "height": 24 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawFxZ"
+      }
+    },
+    {
+      "id": "fx/dust",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 32, "height": 24 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawFxDust"
+      }
+    },
+    {
+      "id": "fx/sparkle",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 32, "height": 32 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawFxSparkle"
+      }
+    },
+    {
+      "id": "ui/logo",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 300, "height": 160 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawUiLogo"
+      }
+    },
+    {
+      "id": "ui/wake-face",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 48, "height": 48 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawUiWakeFace"
+      }
+    },
+    {
+      "id": "ui/progress-home",
+      "type": "generated-vector",
+      "source": "src/art/firstWalkArt.ts",
+      "render": { "width": 36, "height": 36 },
+      "animationStates": [],
+      "provenance": "Project original",
+      "licence": "Project-owned original artwork",
+      "fallback": {
+        "type": "generated-vector",
+        "source": "src/art/firstWalkArt.ts",
+        "export": "drawUiProgressHome"
+      }
+    }
+  ]
+}

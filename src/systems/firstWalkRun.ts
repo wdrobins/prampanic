@@ -22,6 +22,7 @@ export interface FirstWalkRun {
   feedRemainingSeconds: number;
   shushCooldownRemainingSeconds: number;
   collisionGraceRemainingSeconds: number;
+  collisionCount: number;
   result: FirstWalkResult | null;
 }
 
@@ -48,8 +49,12 @@ export const createFirstWalkRun = (): FirstWalkRun => ({
   feedRemainingSeconds: level.feedClockSeconds,
   shushCooldownRemainingSeconds: 0,
   collisionGraceRemainingSeconds: 0,
+  collisionCount: 0,
   result: null
 });
+
+export const isPerfectFirstWalkRun = (run: FirstWalkRun): boolean =>
+  run.status === 'won' && run.collisionCount === 0;
 
 const finish = (run: FirstWalkRun): FirstWalkRun => {
   if (run.sleep <= 0) {
@@ -104,7 +109,8 @@ export const collideFirstWalkRun = (
     run: finish({
       ...run,
       sleep: applySleep(run.sleep, -Math.max(0, sleepDrain)),
-      collisionGraceRemainingSeconds: TUNING.collision.graceSeconds
+      collisionGraceRemainingSeconds: TUNING.collision.graceSeconds,
+      collisionCount: run.collisionCount + 1
     })
   };
 };
