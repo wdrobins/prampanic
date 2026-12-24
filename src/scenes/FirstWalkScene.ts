@@ -89,7 +89,8 @@ export class FirstWalkScene extends Phaser.Scene {
 
   public update(_: number, deltaMs: number): void {
     if (this.paused || this.run.status !== 'running' || !this.controls || !this.pram) return;
-    const deltaSeconds = Math.min(deltaMs, TUNING.firstWalk.frame.maxDeltaMs) / 1000;
+    const deltaSeconds =
+      (Math.min(deltaMs, TUNING.firstWalk.frame.maxDeltaMs) / 1000) * this.e2eTimeScale();
     const control = this.controls.state;
     const speed = control.smooth ? TUNING.slowSpeed : TUNING.pushSpeed;
     const nextX = Phaser.Math.Clamp(
@@ -337,7 +338,14 @@ export class FirstWalkScene extends Phaser.Scene {
 
   private togglePause(): void {
     this.paused = !this.paused;
-    if (this.hudCopy) this.hudCopy.textContent = this.paused ? 'PAUSED · Press P or Esc to continue' : this.hudCopy.textContent;
+    if (this.paused) {
+      if (this.hudCopy) this.hudCopy.textContent = 'PAUSED · Press P or Esc to continue';
+      return;
+    }
+    // Restore the semantic HUD immediately rather than waiting for a later
+    // animation frame, which can be delayed while the normal parallel CI
+    // workers are rendering other phone viewports.
+    this.updatePresentation();
   }
 
   private readonly onPauseKey = (event: KeyboardEvent): void => {
@@ -486,6 +494,25 @@ export class FirstWalkScene extends Phaser.Scene {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * Browser evidence can accelerate simulated time on constrained CI runners,
+   * but only with both an explicit test flag and a bounded test query value.
+   * Input, collision, sleep, feed-clock and result branches remain the normal
+   * production path; no outcome is injected or forced.
+   */
+  private e2eTimeScale(): number {
+    const query = new URLSearchParams(window.location.search);
+    if (!query.has('e2e') || !query.has('timeScale')) return 1;
+    // Do not start the simulated test clock until the test has made an actual
+    // player control choice, so slow CI start-up never adds a hidden chunk of
+    // automatic route progress before the recorded public interaction.
+    if (!this.controls || (!this.controls.state.steer && !this.controls.state.smooth)) return 0;
+    const requested =
+      query.get('timeScale') === 'max' ? TUNING.firstWalk.e2e.maxTimeScale : Number(query.get('timeScale'));
+    if (!Number.isFinite(requested)) return 1;
+    return Phaser.Math.Clamp(requested, 1, TUNING.firstWalk.e2e.maxTimeScale);
   }
 
   private recordAdaptiveOutcome(): void {

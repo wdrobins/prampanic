@@ -98,17 +98,17 @@ describe('First Walk run state', () => {
     });
   });
 
-  it('allows a full smooth route to finish before the configured feed expiry', () => {
+  it('makes a full smooth route lose to the configured feed expiry', () => {
     const smoothRouteSeconds = firstWalkLevel.lengthPx / TUNING.slowSpeed;
     const run = advanceFirstWalkRun(createFirstWalkRun(), {
       elapsedSeconds: smoothRouteSeconds,
       progressPx: firstWalkLevel.lengthPx
     });
 
-    expect(firstWalkLevel.feedClockSeconds).toBeGreaterThan(smoothRouteSeconds);
+    expect(firstWalkLevel.feedClockSeconds).toBeLessThan(smoothRouteSeconds);
     expect(run).toMatchObject({
-      status: 'won',
-      result: { outcome: 'win', reason: 'routeComplete' }
+      status: 'lost',
+      result: { outcome: 'loss', reason: 'feedExpired' }
     });
   });
 

@@ -1,6 +1,8 @@
 export const TUNING = {
   pushSpeed: 220,
-  slowSpeed: 90,
+  // Staying smooth for the whole route deliberately cannot beat the feed
+  // clock; a player must balance calm pushing with getting home in time.
+  slowSpeed: 70,
   steerSpeed: 260,
   meter: {
     max: 100,
@@ -67,7 +69,10 @@ export const TUNING = {
       successDurationMs: 180
     },
     animation: { wobbleFrequency: 8, collisionWobbleRadians: 0.08, cruiseWobbleRadians: 0.015 },
-    dom: { controlSizePx: 64, controlGapPx: 12 }
+    dom: { controlSizePx: 64, controlGapPx: 12 },
+    // Test-only cap for accelerated simulated game time. Production never
+    // reads this value because it requires the explicit e2e URL flag.
+    e2e: { maxTimeScale: 100 }
   },
   economy: {
     bottleFull: 1,

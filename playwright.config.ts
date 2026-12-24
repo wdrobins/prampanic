@@ -12,6 +12,10 @@ const e2eBaseUrl = `http://127.0.0.1:${e2ePort}/`;
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
+  // Phaser start-up and browser screenshots can be materially slower when the
+  // normal two CI workers share a constrained runner. Keep parallel coverage,
+  // but allow each complete public player path enough time to render.
+  timeout: 90_000,
   use: {
     baseURL: e2eBaseUrl,
     trace: 'on-first-retry'

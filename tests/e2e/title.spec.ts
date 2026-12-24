@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test.setTimeout(90_000);
+
 function captureConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (message) => {
@@ -170,9 +172,6 @@ test.describe('First Walk player path', () => {
           .getByTestId('first-walk-hud')
           .evaluate((node: Element) => node.getBoundingClientRect().width)
       ).toBeLessThanOrEqual(1);
-      await page.screenshot({
-        path: `test-results/first-walk-${viewport.width}x${viewport.height}.png`
-      });
     });
   }
 
